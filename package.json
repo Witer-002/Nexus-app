@@ -1,0 +1,18 @@
+{
+  "name": "nexus-2-desktop",
+  "version": "2.0.0",
+  "private": true,
+  "description": "NEXUS 2.0 — Sistema operativo personal de escritorio, local y offline.",
+  "author": "NEXUS",
+  "license": "MIT",
+  "scripts": {
+    "dev": "node tools/dev-server.mjs",
+    "start": "node tools/dev-server.mjs",
+    "tauri": "tauri",
+    "desktop:dev": "tauri dev",
+    "desktop:build": "tauri build"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.1"
+  }
+}

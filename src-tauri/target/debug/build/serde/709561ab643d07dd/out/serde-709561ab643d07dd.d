@@ -1,0 +1,14 @@
+E:\web\Nexus-app\Nexus-app\src-tauri\target\debug\build\serde/709561ab643d07dd\out\serde-709561ab643d07dd.d: C:\Users\oscar\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.230\src\lib.rs C:\Users\oscar\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.230\src\integer128.rs C:\Users\oscar\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.230\src\private\mod.rs C:\Users\oscar\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.230\src\private\de.rs C:\Users\oscar\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.230\src\private\ser.rs E:\web\Nexus-app\Nexus-app\src-tauri\target\debug\build\serde/ae88f23868c8f89c\out/private.rs
+
+E:\web\Nexus-app\Nexus-app\src-tauri\target\debug\build\serde/709561ab643d07dd\out\libserde-709561ab643d07dd.rlib: C:\Users\oscar\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.230\src\lib.rs C:\Users\oscar\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.230\src\integer128.rs C:\Users\oscar\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.230\src\private\mod.rs C:\Users\oscar\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.230\src\private\de.rs C:\Users\oscar\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.230\src\private\ser.rs E:\web\Nexus-app\Nexus-app\src-tauri\target\debug\build\serde/ae88f23868c8f89c\out/private.rs
+
+E:\web\Nexus-app\Nexus-app\src-tauri\target\debug\build\serde/709561ab643d07dd\out\libserde-709561ab643d07dd.rmeta: C:\Users\oscar\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.230\src\lib.rs C:\Users\oscar\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.230\src\integer128.rs C:\Users\oscar\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.230\src\private\mod.rs C:\Users\oscar\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.230\src\private\de.rs C:\Users\oscar\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.230\src\private\ser.rs E:\web\Nexus-app\Nexus-app\src-tauri\target\debug\build\serde/ae88f23868c8f89c\out/private.rs
+
+C:\Users\oscar\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.230\src\lib.rs:
+C:\Users\oscar\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.230\src\integer128.rs:
+C:\Users\oscar\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.230\src\private\mod.rs:
+C:\Users\oscar\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.230\src\private\de.rs:
+C:\Users\oscar\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.230\src\private\ser.rs:
+E:\web\Nexus-app\Nexus-app\src-tauri\target\debug\build\serde/ae88f23868c8f89c\out/private.rs:
+
+# env-dep:OUT_DIR=E:\\web\\Nexus-app\\Nexus-app\\src-tauri\\target\\debug\\build\\serde/ae88f23868c8f89c\\out

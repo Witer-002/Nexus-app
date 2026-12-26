@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Permisos mínimos de la ventana principal de NEXUS. Los comandos propios (open_external, export_backup, import_backup) se registran en Rust y no necesitan permisos adicionales.",
+  "windows": ["main"],
+  "permissions": ["core:default"]
+}

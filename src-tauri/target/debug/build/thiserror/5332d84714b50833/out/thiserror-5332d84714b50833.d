@@ -1,0 +1,14 @@
+E:\web\Nexus-app\Nexus-app\src-tauri\target\debug\build\thiserror/5332d84714b50833\out\thiserror-5332d84714b50833.d: C:\Users\oscar\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\thiserror-2.0.24\src\lib.rs C:\Users\oscar\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\thiserror-2.0.24\src\aserror.rs C:\Users\oscar\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\thiserror-2.0.24\src\display.rs C:\Users\oscar\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\thiserror-2.0.24\src\var.rs C:\Users\oscar\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\thiserror-2.0.24\src\private.rs E:\web\Nexus-app\Nexus-app\src-tauri\target\debug\build\thiserror/e734a61fcb3f4484\out/private.rs
+
+E:\web\Nexus-app\Nexus-app\src-tauri\target\debug\build\thiserror/5332d84714b50833\out\libthiserror-5332d84714b50833.rlib: C:\Users\oscar\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\thiserror-2.0.24\src\lib.rs C:\Users\oscar\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\thiserror-2.0.24\src\aserror.rs C:\Users\oscar\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\thiserror-2.0.24\src\display.rs C:\Users\oscar\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\thiserror-2.0.24\src\var.rs C:\Users\oscar\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\thiserror-2.0.24\src\private.rs E:\web\Nexus-app\Nexus-app\src-tauri\target\debug\build\thiserror/e734a61fcb3f4484\out/private.rs
+
+E:\web\Nexus-app\Nexus-app\src-tauri\target\debug\build\thiserror/5332d84714b50833\out\libthiserror-5332d84714b50833.rmeta: C:\Users\oscar\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\thiserror-2.0.24\src\lib.rs C:\Users\oscar\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\thiserror-2.0.24\src\aserror.rs C:\Users\oscar\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\thiserror-2.0.24\src\display.rs C:\Users\oscar\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\thiserror-2.0.24\src\var.rs C:\Users\oscar\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\thiserror-2.0.24\src\private.rs E:\web\Nexus-app\Nexus-app\src-tauri\target\debug\build\thiserror/e734a61fcb3f4484\out/private.rs
+
+C:\Users\oscar\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\thiserror-2.0.24\src\lib.rs:
+C:\Users\oscar\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\thiserror-2.0.24\src\aserror.rs:
+C:\Users\oscar\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\thiserror-2.0.24\src\display.rs:
+C:\Users\oscar\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\thiserror-2.0.24\src\var.rs:
+C:\Users\oscar\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\thiserror-2.0.24\src\private.rs:
+E:\web\Nexus-app\Nexus-app\src-tauri\target\debug\build\thiserror/e734a61fcb3f4484\out/private.rs:
+
+# env-dep:OUT_DIR=E:\\web\\Nexus-app\\Nexus-app\\src-tauri\\target\\debug\\build\\thiserror/e734a61fcb3f4484\\out

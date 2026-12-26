@@ -1,0 +1,11 @@
+E:\web\Nexus-app\Nexus-app\src-tauri\target\debug\build\siphasher/1559bd06556462d8\out\siphasher-1559bd06556462d8.d: C:\Users\oscar\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\siphasher-1.0.6\src\lib.rs C:\Users\oscar\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\siphasher-1.0.6\src\common.rs C:\Users\oscar\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\siphasher-1.0.6\src\sip.rs C:\Users\oscar\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\siphasher-1.0.6\src\sip128.rs C:\Users\oscar\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\siphasher-1.0.6\src\../README.md
+
+E:\web\Nexus-app\Nexus-app\src-tauri\target\debug\build\siphasher/1559bd06556462d8\out\libsiphasher-1559bd06556462d8.rlib: C:\Users\oscar\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\siphasher-1.0.6\src\lib.rs C:\Users\oscar\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\siphasher-1.0.6\src\common.rs C:\Users\oscar\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\siphasher-1.0.6\src\sip.rs C:\Users\oscar\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\siphasher-1.0.6\src\sip128.rs C:\Users\oscar\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\siphasher-1.0.6\src\../README.md
+
+E:\web\Nexus-app\Nexus-app\src-tauri\target\debug\build\siphasher/1559bd06556462d8\out\libsiphasher-1559bd06556462d8.rmeta: C:\Users\oscar\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\siphasher-1.0.6\src\lib.rs C:\Users\oscar\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\siphasher-1.0.6\src\common.rs C:\Users\oscar\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\siphasher-1.0.6\src\sip.rs C:\Users\oscar\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\siphasher-1.0.6\src\sip128.rs C:\Users\oscar\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\siphasher-1.0.6\src\../README.md
+
+C:\Users\oscar\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\siphasher-1.0.6\src\lib.rs:
+C:\Users\oscar\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\siphasher-1.0.6\src\common.rs:
+C:\Users\oscar\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\siphasher-1.0.6\src\sip.rs:
+C:\Users\oscar\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\siphasher-1.0.6\src\sip128.rs:
+C:\Users\oscar\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\siphasher-1.0.6\src\../README.md:
