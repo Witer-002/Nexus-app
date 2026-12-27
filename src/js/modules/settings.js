@@ -348,11 +348,15 @@
     else modal.querySelectorAll('[data-modal-close]').forEach((btn) => btn.addEventListener('click', () => Nexus.modal.close()));
   }
 
+  function countLabel(count, singular, plural) {
+    return `${count} ${count === 1 ? singular : plural}`;
+  }
+
   function importPreviewHtml(data, result, fileName) {
     const typeChips = LIBRARY_TYPE_ORDER
       .map((type) => ({ type, count: data.library.filter((item) => item.type === type).length }))
       .filter((entry) => entry.count > 0)
-      .map((entry) => `<span class="import-chip" style="--type-rgb:${TYPE_COLORS[entry.type]}"><strong>${entry.count}</strong> ${escapeHtml(LIBRARY_TYPES[entry.type].plural)}</span>`)
+      .map((entry) => `<span class="import-chip" style="--type-rgb:${TYPE_COLORS[entry.type]}"><strong>${entry.count}</strong> ${escapeHtml(entry.count === 1 ? LIBRARY_TYPES[entry.type].label : LIBRARY_TYPES[entry.type].plural)}</span>`)
       .join('');
     const statusChips = PROJECT_STATUS_ORDER
       .map((status) => ({ status, count: data.projects.filter((project) => project.status === status).length }))
@@ -372,9 +376,9 @@
           <div class="import-chips">${statusChips || '<span class="import-chip is-muted">Sin proyectos</span>'}</div>
         </div>
         <div class="import-compare">
-          <div class="import-compare-col"><span class="import-compare-label">Ahora tienes</span><strong>${current.library.length} elementos · ${current.projects.length} proyectos</strong></div>
+          <div class="import-compare-col"><span class="import-compare-label">Ahora tienes</span><strong>${countLabel(current.library.length, 'elemento', 'elementos')} · ${countLabel(current.projects.length, 'proyecto', 'proyectos')}</strong></div>
           <i data-lucide="arrow-right"></i>
-          <div class="import-compare-col"><span class="import-compare-label">Quedará</span><strong>${data.library.length} elementos · ${data.projects.length} proyectos</strong></div>
+          <div class="import-compare-col"><span class="import-compare-label">Quedará</span><strong>${countLabel(data.library.length, 'elemento', 'elementos')} · ${countLabel(data.projects.length, 'proyecto', 'proyectos')}</strong></div>
         </div>
       </div>`;
   }

@@ -24,22 +24,139 @@
     if (typeof value === 'boolean') return 'booleano';
     return typeof value;
   }
-  function errorLocation(input, error) {
-    const message = String(error && error.message ? error.message : '');
-    let position = null;
-    let line = null;
-    let column = null;
-    const posMatch = message.match(/position\s+(\d+)/i);
-    const lineMatch = message.match(/line\s+(\d+)\s+column\s+(\d+)/i);
-    if (posMatch) position = Number(posMatch[1]);
-    if (lineMatch) { line = Number(lineMatch[1]); column = Number(lineMatch[2]); }
-    if (line === null && position !== null) {
-      const before = input.slice(0, position);
-      const rows = before.split('\n');
-      line = rows.length;
-      column = rows[rows.length - 1].length + 1;
+  // Localiza el primer error de sintaxis con mensajes en español.
+  // Los navegadores no coinciden en el texto de sus errores nativos, así que
+  // se recorre el documento con un analizador propio muy pequeño.
+  function locateJsonError(source) {
+    const src = String(source);
+    const len = src.length;
+    let pos = 0;
+    class JsonSyntax extends Error {}
+    const fail = (message, index = pos) => { const error = new JsonSyntax(message); error.index = index; throw error; };
+    const skipWs = () => { while (pos < len && (src[pos] === ' ' || src[pos] === '\t' || src[pos] === '\n' || src[pos] === '\r')) pos += 1; };
+
+    function parseString() {
+      pos += 1;
+      while (pos < len) {
+        const ch = src[pos];
+        if (ch === '"') { pos += 1; return; }
+        if (ch === '\\') {
+          const next = src[pos + 1];
+          if (next === undefined) fail('Cadena sin cerrar', pos);
+          if ('"\\/bfnrt'.includes(next)) { pos += 2; continue; }
+          if (next === 'u') {
+            if (!/^[0-9a-fA-F]{4}$/.test(src.slice(pos + 2, pos + 6))) fail('Secuencia de escape Unicode no válida', pos);
+            pos += 6; continue;
+          }
+          fail('Secuencia de escape no válida', pos);
+        }
+        if (src.charCodeAt(pos) < 0x20) fail('Carácter de control no permitido dentro de una cadena', pos);
+        pos += 1;
+      }
+      fail('Cadena sin cerrar', len);
     }
-    return { line, column, clean: message.replace(/\s*in JSON at position.*$/i, '').replace(/\s*\(line \d+ column \d+\)\s*$/i, '').trim() };
+
+    function parseNumber() {
+      const match = src.slice(pos).match(/^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?/);
+      if (!match) fail('Número no válido', pos);
+      pos += match[0].length;
+      if (pos < len && /[0-9A-Za-z._]/.test(src[pos])) fail('Número no válido', pos);
+    }
+
+    function parseLiteral(word) {
+      if (src.startsWith(word, pos)) { pos += word.length; return; }
+      fail('Valor no válido', pos);
+    }
+
+    function parseValue(depth) {
+      if (depth > 512) fail('El JSON está anidado demasiado profundamente', pos);
+      skipWs();
+      if (pos >= len) fail('El JSON terminó de forma inesperada: falta un valor', len);
+      const ch = src[pos];
+      if (ch === '{') return parseObject(depth);
+      if (ch === '[') return parseArray(depth);
+      if (ch === '"') return parseString();
+      if (ch === '-' || (ch >= '0' && ch <= '9')) return parseNumber();
+      if (ch === 't') return parseLiteral('true');
+      if (ch === 'f') return parseLiteral('false');
+      if (ch === 'n') return parseLiteral('null');
+      fail('Valor no válido: se esperaba un texto entre comillas, un número, true, false, null, { o [', pos);
+    }
+
+    function parseObject(depth) {
+      pos += 1; skipWs();
+      if (src[pos] === '}') { pos += 1; return; }
+      for (;;) {
+        skipWs();
+        if (pos >= len) fail('El JSON terminó de forma inesperada: falta cerrar una llave (})', len);
+        if (src[pos] !== '"') fail('Se esperaba el nombre de una propiedad entre comillas dobles', pos);
+        parseString(); skipWs();
+        if (src[pos] !== ':') fail('Se esperaban dos puntos (:) después del nombre de la propiedad', pos);
+        pos += 1;
+        parseValue(depth + 1); skipWs();
+        if (src[pos] === ',') {
+          pos += 1; skipWs();
+          if (src[pos] === '}') fail('Coma sobrante antes de cerrar el objeto', pos);
+          continue;
+        }
+        if (src[pos] === '}') { pos += 1; return; }
+        if (pos >= len) fail('El JSON terminó de forma inesperada: falta cerrar una llave (})', len);
+        fail('Se esperaba una coma (,) o una llave de cierre (})', pos);
+      }
+    }
+
+    function parseArray(depth) {
+      pos += 1; skipWs();
+      if (src[pos] === ']') { pos += 1; return; }
+      for (;;) {
+        skipWs();
+        if (pos >= len) fail('El JSON terminó de forma inesperada: falta cerrar un corchete (])', len);
+        if (src[pos] === ']') fail('Coma sobrante antes de cerrar la lista', pos);
+        parseValue(depth + 1); skipWs();
+        if (src[pos] === ',') {
+          pos += 1; skipWs();
+          if (src[pos] === ']') fail('Coma sobrante antes de cerrar la lista', pos);
+          continue;
+        }
+        if (src[pos] === ']') { pos += 1; return; }
+        if (pos >= len) fail('El JSON terminó de forma inesperada: falta cerrar un corchete (])', len);
+        fail('Se esperaba una coma (,) o un corchete de cierre (])', pos);
+      }
+    }
+
+    try {
+      skipWs();
+      if (pos >= len) return { line: 1, column: 1, message: 'El documento está vacío.' };
+      parseValue(0); skipWs();
+      if (pos < len) fail('Hay contenido adicional después del valor JSON', pos);
+      return null;
+    } catch (error) {
+      if (!(error instanceof JsonSyntax)) return null;
+      const before = src.slice(0, Math.min(error.index, len));
+      const rows = before.split('\n');
+      return { line: rows.length, column: rows[rows.length - 1].length + 1, message: error.message };
+    }
+  }
+
+  function translateNativeError(message) {
+    const text = String(message || '');
+    if (/Unexpected end of JSON input/i.test(text)) return 'El JSON terminó de forma inesperada.';
+    const token = text.match(/Unexpected token '([^']*)'/);
+    if (token) return `Valor o símbolo inesperado: ${token[1]}`;
+    if (/Expected double-quoted property name/i.test(text)) return 'Se esperaba el nombre de una propiedad entre comillas dobles.';
+    if (/Expected property name or '\}'/i.test(text)) return 'Se esperaba un nombre de propiedad o una llave de cierre (}).';
+    if (/Expected ':' after property name/i.test(text)) return 'Se esperaban dos puntos (:) después del nombre de la propiedad.';
+    if (/Expected ',' or '\}' after property value/i.test(text)) return 'Se esperaba una coma (,) o una llave de cierre (}).';
+    if (/Expected ',' or '\]' after array element/i.test(text)) return 'Se esperaba una coma (,) o un corchete de cierre (]).';
+    if (/Unterminated string/i.test(text)) return 'Cadena sin cerrar.';
+    if (/Bad control character/i.test(text)) return 'Carácter de control no permitido dentro de una cadena.';
+    return 'Comprueba comillas, comas, llaves y corchetes.';
+  }
+
+  function errorLocation(input, error) {
+    const located = locateJsonError(input);
+    if (located) return located;
+    return { line: null, column: null, message: translateNativeError(error && error.message) };
   }
 
   function mount(container) {
@@ -139,7 +256,7 @@
     function describeError(parsed) {
       const loc = parsed.loc || {};
       const where = loc.line ? ` (línea ${loc.line}, columna ${loc.column})` : '';
-      const detail = loc.clean || 'Revisa comillas, comas y llaves.';
+      const detail = loc.message || 'Revisa comillas, comas y llaves.';
       return `JSON no válido${where}: ${detail}`;
     }
 

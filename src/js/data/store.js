@@ -157,6 +157,7 @@
       dueDate,
       createdAt,
       updatedAt: toIso(entry.updatedAt || entry.createdAt, nowIso()),
+      isSample: entry.isSample === true,
       notes,
       history,
     };
@@ -179,43 +180,96 @@
 
   /**
    * Convierte datos de NEXUS 1.x (items + projects) al modelo 2.0.
+   * Formato 1.x:
+   *   - items: type 'note' | 'link' | 'idea'; el texto vive en `content`
+   *     (en los enlaces, `content` es la descripción del recurso).
+   *   - projects: status 'pendiente' | 'progreso' | 'completado'.
+   *   - activity: { message, timestamp, kind: 'note' | 'link' | 'idea' | 'project' | 'system' }.
+   * No se descarta ningún registro válido: los tipos desconocidos se
+   * conservan como apuntes y los estados se traducen al modelo 2.0.
    */
   function migrateLegacy(raw) {
+    const seenIds = new Set();
+    const legacyId = (value) => {
+      let id = typeof value === 'string' && value.trim() ? value.trim().slice(0, 80) : uid();
+      while (seenIds.has(id)) id = uid();
+      seenIds.add(id);
+      return id;
+    };
+    let skipped = 0;
     const library = [];
-    (Array.isArray(raw.items) ? raw.items : []).forEach((item) => {
-      if (!item || typeof item !== 'object') return;
+    const rawItems = Array.isArray(raw.items) ? raw.items : [];
+    rawItems.forEach((item) => {
+      if (!item || typeof item !== 'object' || Array.isArray(item)) { skipped += 1; return; }
+      const title = item.title;
+      const content = item.content || '';
+      const description = item.description || '';
       const base = {
-        id: item.id, title: item.title, description: item.description || '', category: item.category || '',
+        id: legacyId(item.id), title, category: item.category || '',
         tags: item.tags || [], favorite: item.favorite === true, isSample: item.isSample === true,
         createdAt: item.createdAt, updatedAt: item.updatedAt || item.createdAt,
       };
       let converted = null;
-      if (item.type === 'link') converted = sanitizeLibraryEntry({ ...base, type: 'resource', url: item.url, description: item.description || '' });
-      else if (item.type === 'idea') converted = sanitizeLibraryEntry({ ...base, type: 'note', content: item.content || item.description || item.title, description: item.description || '' });
-      else converted = sanitizeLibraryEntry({ ...base, type: 'note', content: item.content || item.description || '' });
+      if (item.type === 'link') {
+        // En NEXUS 1.x los enlaces guardaban su descripción en `content`
+        converted = sanitizeLibraryEntry({ ...base, type: 'resource', url: item.url, description: description || content });
+      }
+      if (!converted) {
+        // 'note', 'idea', enlaces con URL no válida y tipos desconocidos se conservan como apuntes
+        const legacyBody = String(content || description || title || '').trim();
+        converted = sanitizeLibraryEntry({
+          ...base, type: 'note', content: legacyBody || title,
+          description: description && description !== content ? description : '',
+        });
+      }
       if (converted) library.push(converted);
+      else skipped += 1;
     });
+
     const mapStatus = (status) => {
-      if (status === 'en progreso' || status === 'en-progreso') return 'en-progreso';
+      const value = String(status || '').toLowerCase().trim();
+      if (value === 'progreso' || value === 'en progreso' || value === 'en-progreso' || value === 'en_progreso') return 'en-progreso';
+      if (value === 'completado' || value === 'completada') return 'completado';
+      if (value === 'pausado' || value === 'pausada') return 'pausado';
+      if (value === 'pendiente') return 'pendiente';
       return PROJECT_STATUS[status] ? status : 'pendiente';
     };
-    const projects = (Array.isArray(raw.projects) ? raw.projects : []).map((p) => {
-      if (!p || typeof p !== 'object') return null;
-      return sanitizeProject({
-        id: p.id, name: p.name, description: p.description || '', status: mapStatus(p.status), priority: p.priority || 'media',
-        progress: p.progress, createdAt: p.createdAt, updatedAt: p.updatedAt,
-        dueDate: p.dueDate || '', notes: [], isSample: p.isSample === true,
-        history: [{ id: uid(), type: 'created', label: 'Proyecto creado', at: p.createdAt }],
+    const projects = [];
+    const rawProjects = Array.isArray(raw.projects) ? raw.projects : [];
+    rawProjects.forEach((p) => {
+      if (!p || typeof p !== 'object' || Array.isArray(p)) { skipped += 1; return; }
+      const createdAt = p.createdAt;
+      const hasHistory = Array.isArray(p.history) && p.history.length > 0;
+      const converted = sanitizeProject({
+        id: legacyId(p.id), name: p.name || p.title, description: p.description || p.content || '',
+        status: mapStatus(p.status), priority: p.priority || 'media', progress: p.progress,
+        createdAt, updatedAt: p.updatedAt || createdAt, dueDate: p.dueDate || '', notes: p.notes || [],
+        isSample: p.isSample === true,
+        history: hasHistory ? p.history : [{ id: uid(), type: 'created', label: 'Proyecto creado', at: createdAt }],
       });
-    }).filter(Boolean);
-    const activity = (Array.isArray(raw.activity) ? raw.activity : []).map((entry) => {
-      if (!entry || typeof entry !== 'object') return null;
-      return sanitizeActivityEntry({
-        id: entry.id, text: entry.message || entry.text, kind: entry.kind || 'system', section: entry.section || 'dashboard',
-        isSample: entry.isSample === true, at: entry.at || entry.createdAt,
+      if (converted) projects.push(converted);
+      else skipped += 1;
+    });
+
+    const kindMap = { note: 'library', link: 'library', idea: 'library', project: 'project', tool: 'tool', system: 'system', library: 'library' };
+    const sectionFor = (kind) => (kind === 'project' ? 'proyectos' : kind === 'tool' ? 'toolbox' : kind === 'system' ? 'dashboard' : 'biblioteca');
+    const activity = [];
+    const rawActivity = Array.isArray(raw.activity) ? raw.activity : [];
+    rawActivity.forEach((entry) => {
+      if (!entry || typeof entry !== 'object') { skipped += 1; return; }
+      const legacyKind = entry.kind;
+      const kind = kindMap[legacyKind] || (['library', 'project', 'tool', 'system'].includes(legacyKind) ? legacyKind : 'system');
+      const converted = sanitizeActivityEntry({
+        id: legacyId(entry.id), text: entry.message || entry.text, kind,
+        section: entry.section || sectionFor(legacyKind),
+        isSample: entry.isSample === true,
+        at: entry.at || entry.createdAt || entry.timestamp,
       });
-    }).filter(Boolean).slice(0, 80);
-    return { settings: normalizeSettings(raw.settings), library, projects, activity, toolUsage: {} };
+      if (converted) activity.push(converted);
+      else skipped += 1;
+    });
+    activity.sort((a, b) => new Date(b.at) - new Date(a.at));
+    return { library, projects, activity: activity.slice(0, 80), skipped };
   }
 
   /**
@@ -229,20 +283,37 @@
     let source = raw;
     let legacy = false;
 
-    if ('data' in source && !('library' in source) && !('items' in source)) {
+    if ('data' in source && !('library' in source) && !('items' in source) && !('projects' in source)) {
       if (source.app && source.app !== 'NEXUS') throw new Error('El archivo no es una copia de seguridad de NEXUS.');
       source = source.data;
       if (!source || typeof source !== 'object' || Array.isArray(source)) throw new Error('La copia de seguridad no contiene datos válidos.');
     }
-    if (!('library' in source) && !('projects' in source) && ('items' in source)) legacy = true;
+    if (!source || typeof source !== 'object' || Array.isArray(source)) {
+      throw new Error('El archivo no contiene una estructura de datos válida.');
+    }
+
+    // NEXUS 1.x guardaba los elementos en `items` (sin `library`) y también
+    // incluía `projects`, por lo que la detección no puede depender de que
+    // falte `projects`. Sin `library` ni `schemaVersion`, la presencia de
+    // `items` o `projects` identifica una estructura 1.x.
+    const hasV2Shape = 'library' in source || 'schemaVersion' in source;
+    legacy = !hasV2Shape && ('items' in source || 'projects' in source);
 
     if (!legacy && !Array.isArray(source.library) && !Array.isArray(source.projects)) {
       throw new Error('No se han encontrado elementos ni proyectos en los datos.');
     }
     if (legacy) {
       const migrated = migrateLegacy(source);
-      if (forImport) migrated.library.forEach((item) => { item.isSample = false; });
-      return { data: migrated, skipped: 0, legacy: true };
+      if (forImport) {
+        migrated.library.forEach((item) => { item.isSample = false; });
+        migrated.projects.forEach((project) => { project.isSample = false; });
+        migrated.activity.forEach((entry) => { entry.isSample = false; });
+      }
+      return {
+        data: { schemaVersion: 2, settings: normalizeSettings(source.settings), library: migrated.library, projects: migrated.projects, activity: migrated.activity, toolUsage: {} },
+        skipped: migrated.skipped,
+        legacy: true,
+      };
     }
 
     let skipped = 0;
@@ -523,14 +594,29 @@
     if (rawV1 !== null) {
       try {
         const parsed = JSON.parse(rawV1);
-        const check = sanitizeState(parsed);
-        if (!check.legacy && !Array.isArray(parsed.items)) throw new Error('La copia 1.x no tiene el formato esperado.');
-        const migrated = migrateLegacy(parsed);
+        const legacySource = parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+          ? (parsed.data && typeof parsed.data === 'object' && !Array.isArray(parsed.data) && !('items' in parsed) ? parsed.data : parsed)
+          : null;
+        if (!legacySource || (!Array.isArray(legacySource.items) && !Array.isArray(legacySource.projects))) {
+          throw new Error('La copia 1.x no tiene el formato esperado.');
+        }
+        const migrated = migrateLegacy(legacySource);
         if (migrated.library.length || migrated.projects.length) {
-          state = { schemaVersion: 2, settings: normalizeSettings(parsed.settings), ...migrated, activity: migrated.activity.length ? migrated.activity : [{ id: uid(), kind: 'system', text: 'Datos migrados desde NEXUS 1.x', section: 'dashboard', at: nowIso(), isSample: false }] };
+          state = {
+            schemaVersion: 2,
+            settings: normalizeSettings(legacySource.settings || parsed.settings),
+            library: migrated.library,
+            projects: migrated.projects,
+            activity: migrated.activity.length ? migrated.activity : [{ id: uid(), kind: 'system', text: 'Datos migrados desde NEXUS 1.x', section: 'dashboard', at: nowIso(), isSample: false }],
+            toolUsage: {},
+          };
           migratedFromV1 = true;
           persistState();
-          bootNotice = { type: 'info', title: 'Datos migrados desde NEXUS 1.x', message: `Se recuperaron ${state.library.length} elementos y ${state.projects.length} proyectos. Tu versión anterior sigue intacta.` };
+          bootNotice = {
+            type: 'info',
+            title: 'Datos migrados desde NEXUS 1.x',
+            message: `Se recuperaron ${state.library.length} elementos y ${state.projects.length} proyectos. Tu versión anterior sigue intacta.`,
+          };
           return state;
         }
       } catch (error) {

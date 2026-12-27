@@ -25,7 +25,7 @@
     const root = $('#modalRoot');
     if (!root || !root.firstElementChild) { modalOpen = false; return; }
     const backdrop = root.firstElementChild;
-    if (escapeHandler) document.removeEventListener('keydown', escapeHandler);
+    if (escapeHandler) document.removeEventListener('keydown', escapeHandler, true);
     if (trapHandler) document.removeEventListener('keydown', trapHandler);
     escapeHandler = null;
     trapHandler = null;

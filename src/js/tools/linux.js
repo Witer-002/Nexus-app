@@ -553,6 +553,13 @@
     });
 
     listEl.addEventListener('click', (event) => {
+      if (event.target.closest('[data-action="linux-reset"]')) {
+        filters.category = 'all';
+        filters.query = '';
+        searchInput.value = '';
+        renderList();
+        return;
+      }
       const card = event.target.closest('[data-linux-id]');
       if (!card) return;
       const id = card.dataset.linuxId;
