@@ -270,7 +270,7 @@ body.has-overlay { overflow: hidden; }
 .confirm-body strong { color: #fff; font-weight: 600; }
 .confirm-note { display: flex; gap: 9px; margin-top: 13px; padding: 10px 12px; border-radius: 12px; background: rgba(var(--warning-rgb), 0.075); border: 1px solid rgba(var(--warning-rgb), 0.2); font-size: 0.77rem; color: #FDE68A; line-height: 1.5; }
 .confirm-note .lucide { width: 15px; height: 15px; margin-top: 2px; flex-shrink: 0; }
-.confirm-summary { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 13px; }
+.confirm-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; margin-top: 13px; }
 .confirm-summary-item { padding: 9px 11px; border-radius: 11px; background: rgba(255, 255, 255, 0.035); border: 1px solid var(--border); font-size: 0.76rem; color: var(--muted); display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .confirm-summary-item strong { font-family: var(--font-mono); color: #fff; font-size: 0.82rem; }
 

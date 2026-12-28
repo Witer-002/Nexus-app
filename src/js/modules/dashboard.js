@@ -242,6 +242,9 @@
                     const status = PROJECT_STATUS[project.status];
                     const prio = PRIORITIES[project.priority];
                     const due = project.dueDate ? dueLabel(project.dueDate) : '';
+                    const checkItems = Array.isArray(project.checklist) ? project.checklist : [];
+                    const checkDone = checkItems.filter((item) => item.done === true).length;
+                    const checkComplete = checkItems.length > 0 && checkDone === checkItems.length;
                     return `
                       <button class="featured-project" type="button" data-action="open-project" data-id="${escapeHtml(project.id)}">
                         <span class="featured-top">
@@ -251,7 +254,10 @@
                         <span class="featured-desc">${escapeHtml(project.description || 'Sin descripción')}</span>
                         <span class="featured-meta">
                           <span class="featured-prio" style="color:${prio.color}"><span class="prio-dot" style="background:${prio.color}"></span>Prioridad ${escapeHtml(prio.label.toLowerCase())}</span>
-                          ${project.dueDate ? `<span class="featured-due ${due.tone}"><i data-lucide="calendar-days"></i>${escapeHtml(due.text)}</span>` : '<span class="featured-due"><i data-lucide="calendar-days"></i>Sin fecha límite</span>'}
+                          <span class="featured-meta-right">
+                            ${project.dueDate ? `<span class="featured-due ${due.tone}"><i data-lucide="calendar-days"></i>${escapeHtml(due.text)}</span>` : '<span class="featured-due"><i data-lucide="calendar-days"></i>Sin fecha límite</span>'}
+                            ${checkItems.length ? `<span class="featured-due featured-check${checkComplete ? ' is-done' : ''}" title="Checklist: ${checkDone} de ${checkItems.length} pasos completados"><i data-lucide="list-checks"></i>${checkDone}/${checkItems.length} pasos</span>` : ''}
+                          </span>
                         </span>
                         <span class="featured-progress"><span class="featured-bar"><span style="width:${project.progress}%;background:${status.color}"></span></span><span class="featured-pct">${project.progress}%</span></span>
                       </button>`;

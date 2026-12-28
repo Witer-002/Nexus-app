@@ -16,7 +16,10 @@
   const HISTORY_ICONS = {
     created: 'sparkles', status: 'refresh-cw', progress: 'trending-up', priority: 'flag',
     details: 'pencil', due: 'calendar-days', note: 'message-square-text', edited: 'pencil',
+    checklist: 'list-checks',
   };
+  const CHECKLIST_MAX_ITEMS = 60;
+  const CHECKLIST_MAX_TEXT = 200;
   const PRIORITY_ICONS = { alta: 'flame', media: 'flag', baja: 'leaf' };
   let filters = { ...DEFAULT_FILTERS };
 
@@ -38,6 +41,13 @@
     return Math.round(projects.reduce((sum, project) => sum + project.progress, 0) / projects.length);
   }
 
+  function checklistStats(project) {
+    const items = Array.isArray(project && project.checklist) ? project.checklist : [];
+    const total = items.length;
+    const done = items.filter((item) => item.done === true).length;
+    return { items, total, done, pct: total ? Math.round((done / total) * 100) : 0 };
+  }
+
   function dueInfo(dueDate, status) {
     if (!dueDate) return { text: 'Sin fecha límite', tone: '', short: '' };
     const dateLabel = formatShortDate(dueDate + 'T00:00:00');
@@ -57,7 +67,7 @@
       if (filters.status !== 'all' && project.status !== filters.status) return false;
       if (filters.priority !== 'all' && project.priority !== filters.priority) return false;
       if (!words.length) return true;
-      const haystack = normalizeText([project.name, project.description, (project.notes || []).map((note) => note.text).join(' '), PROJECT_STATUS[project.status].label, PRIORITIES[project.priority].label].join(' '));
+      const haystack = normalizeText([project.name, project.description, (project.checklist || []).map((item) => item.text).join(' '), (project.notes || []).map((note) => note.text).join(' '), PROJECT_STATUS[project.status].label, PRIORITIES[project.priority].label].join(' '));
       return words.every((word) => haystack.includes(word));
     });
     const sorted = list.slice();
@@ -88,6 +98,8 @@
     const prio = PRIORITIES[project.priority];
     const due = dueInfo(project.dueDate, project.status);
     const notesCount = (project.notes || []).length;
+    const check = checklistStats(project);
+    const checkComplete = check.total > 0 && check.done === check.total;
     const name = escapeHtml(project.name);
     return `
       <article class="proj-card" data-record-id="${escapeHtml(project.id)}" data-status="${project.status}" style="--status-rgb:${status.rgb}">
@@ -106,6 +118,7 @@
         </div>
         <div class="proj-card-facts">
           <span class="proj-fact ${due.tone}" title="${escapeHtml(due.text)}"><i data-lucide="calendar-days"></i>${escapeHtml(due.short || 'Sin fecha límite')}</span>
+          <span class="proj-fact proj-fact-check${checkComplete ? ' is-complete' : ''}" title="${check.total ? `Checklist: ${check.done} de ${check.total} pasos completados` : 'Sin pasos en la checklist'}"><i data-lucide="list-checks"></i>${check.total ? `${check.done}/${check.total} pasos` : 'Sin checklist'}</span>
           <span class="proj-fact" title="Notas asociadas"><i data-lucide="notebook-pen"></i>${notesCount} ${notesCount === 1 ? 'nota' : 'notas'}</span>
           <span class="proj-fact proj-fact-history" title="Eventos en el historial"><i data-lucide="history"></i>${(project.history || []).length}</span>
         </div>
@@ -155,7 +168,7 @@
       <div class="proj-toolbar panel">
         <div class="input-icon proj-search">
           <i data-lucide="search"></i>
-          <input class="input" id="projSearch" type="search" placeholder="Buscar proyectos por nombre, descripción o notas…" aria-label="Buscar proyectos" value="${escapeHtml(filters.search)}" autocomplete="off">
+          <input class="input" id="projSearch" type="search" placeholder="Buscar proyectos por nombre, descripción, checklist o notas…" aria-label="Buscar proyectos" value="${escapeHtml(filters.search)}" autocomplete="off">
         </div>
         <div class="proj-filter-selects">
           <select class="select input-sm" id="projStatusFilter" aria-label="Filtrar por estado">
@@ -227,7 +240,7 @@
           <div>
             <p class="view-kicker">Módulo 04 · Objetivos en marcha</p>
             <h2 class="view-title">Proyectos</h2>
-            <p class="view-desc">Organiza lo que tienes entre manos: estado, prioridad, fecha límite, notas e historial de cada proyecto.</p>
+            <p class="view-desc">Organiza lo que tienes entre manos: estado, prioridad, fecha límite, checklist de pasos, notas e historial de cada proyecto.</p>
           </div>
           <div class="view-actions">
             <button class="btn btn-primary" type="button" data-action="new-project"><i data-lucide="folder-plus"></i>Nuevo proyecto</button>
@@ -271,6 +284,13 @@
           <label class="choice-label" for="projPrio-${id}"><i data-lucide="${PRIORITY_ICONS[id]}"></i>${escapeHtml(prio.label)}</label>
         </div>`;
     }).join('');
+    let checklistDraft = (Array.isArray(value.checklist) ? value.checklist : []).map((item) => ({
+      id: item.id || uid(),
+      text: String(item.text || ''),
+      done: item.done === true,
+      createdAt: item.createdAt || nowIso(),
+      doneAt: item.doneAt || '',
+    }));
 
     const modal = Nexus.modal.open(`
       <div class="modal-backdrop" data-modal-backdrop>
@@ -317,6 +337,18 @@
                     <output class="range-value" id="projProgressValue">${clamp(Number(value.progress) || 0, 0, 100)}%</output>
                   </div>
                 </div>
+                <div class="field span-2">
+                  <span class="field-label" id="projChecklistLabel">Checklist de pasos <span class="optional">Opcional</span></span>
+                  <p class="field-hint">Divide el proyecto en pasos concretos. Podrás marcarlos y añadir más desde el detalle.</p>
+                  <ul class="proj-check-edit" id="projChecklistEdit" aria-labelledby="projChecklistLabel"></ul>
+                  <div class="proj-check-add">
+                    <label class="sr-only" for="projChecklistInput">Nuevo paso de la checklist</label>
+                    <input class="input input-sm" id="projChecklistInput" type="text" maxlength="${CHECKLIST_MAX_TEXT}" placeholder="Nuevo paso… p. ej. Definir la paleta de colores" autocomplete="off">
+                    <button class="btn btn-ghost btn-sm" type="button" data-checklist-add><i data-lucide="plus"></i>Añadir paso</button>
+                  </div>
+                  <p class="field-hint" id="projChecklistCount"></p>
+                  <p class="field-error" id="projChecklistError"><i data-lucide="circle-alert"></i><span></span></p>
+                </div>
               </div>
             </div>
             <div class="modal-foot">
@@ -354,6 +386,97 @@
     paintRange();
     syncStatusRules();
 
+    const checkListEl = $('#projChecklistEdit', modal);
+    const checkInput = $('#projChecklistInput', modal);
+    const checkErrorEl = $('#projChecklistError', modal);
+    const checkCountEl = $('#projChecklistCount', modal);
+
+    function setCheckError(message) {
+      if (!checkErrorEl) return;
+      const span = checkErrorEl.querySelector('span');
+      if (span) span.textContent = message || '';
+      checkErrorEl.classList.toggle('is-visible', Boolean(message));
+    }
+    function updateChecklistMeta() {
+      if (!checkCountEl) return;
+      const done = checklistDraft.filter((item) => item.done).length;
+      checkCountEl.textContent = checklistDraft.length
+        ? `${checklistDraft.length} ${checklistDraft.length === 1 ? 'paso' : 'pasos'} · ${done} ${done === 1 ? 'completado' : 'completados'}`
+        : '';
+    }
+    function renderChecklistDraft() {
+      if (!checkListEl) return;
+      if (!checklistDraft.length) {
+        checkListEl.innerHTML = '<li class="proj-check-edit-empty"><i data-lucide="list-checks"></i><span>Aún no hay pasos. Añade el primero para dividir el proyecto en tareas concretas.</span></li>';
+      } else {
+        checkListEl.innerHTML = checklistDraft.map((item) => `
+          <li class="proj-check-edit-item${item.done ? ' is-done' : ''}" data-check-row="${escapeHtml(item.id)}">
+            <label class="proj-check-toggle" title="${item.done ? 'Marcar como pendiente' : 'Marcar como completado'}">
+              <input type="checkbox" data-check-done="${escapeHtml(item.id)}" ${item.done ? 'checked' : ''} aria-label="Paso completado: ${escapeHtml(item.text)}">
+              <span class="proj-check-box" aria-hidden="true"><i data-lucide="check"></i></span>
+            </label>
+            <input class="input input-sm proj-check-edit-input" type="text" maxlength="${CHECKLIST_MAX_TEXT}" value="${escapeHtml(item.text)}" data-check-text="${escapeHtml(item.id)}" aria-label="Texto del paso" placeholder="Describe el paso" autocomplete="off">
+            <button class="icon-btn icon-btn-sm is-danger" type="button" data-check-remove="${escapeHtml(item.id)}" aria-label="Eliminar paso: ${escapeHtml(item.text || 'sin texto')}" title="Eliminar paso"><i data-lucide="trash-2"></i></button>
+          </li>`).join('');
+      }
+      updateChecklistMeta();
+      Nexus.icons.refresh();
+    }
+    function addDraftStep() {
+      const raw = checkInput.value.replace(/\s+/g, ' ').trim();
+      if (!raw) {
+        setCheckError('Escribe el texto del paso antes de añadirlo.');
+        checkInput.focus();
+        return;
+      }
+      if (checklistDraft.length >= CHECKLIST_MAX_ITEMS) {
+        setCheckError(`La checklist admite como máximo ${CHECKLIST_MAX_ITEMS} pasos.`);
+        checkInput.focus();
+        return;
+      }
+      checklistDraft.push({ id: uid(), text: raw.slice(0, CHECKLIST_MAX_TEXT), done: false, createdAt: nowIso(), doneAt: '' });
+      checkInput.value = '';
+      setCheckError('');
+      renderChecklistDraft();
+      checkInput.focus();
+    }
+    if (checkListEl) {
+      checkListEl.addEventListener('click', (event) => {
+        const removeBtn = event.target.closest('[data-check-remove]');
+        if (!removeBtn) return;
+        checklistDraft = checklistDraft.filter((item) => item.id !== removeBtn.dataset.checkRemove);
+        setCheckError('');
+        renderChecklistDraft();
+      });
+      checkListEl.addEventListener('input', (event) => {
+        const textInput = event.target.closest('[data-check-text]');
+        if (!textInput) return;
+        const item = checklistDraft.find((entry) => entry.id === textInput.dataset.checkText);
+        if (item) item.text = textInput.value;
+        if (textInput.value.trim()) setCheckError('');
+      });
+      checkListEl.addEventListener('change', (event) => {
+        const box = event.target.closest('[data-check-done]');
+        if (!box) return;
+        const item = checklistDraft.find((entry) => entry.id === box.dataset.checkDone);
+        if (!item) return;
+        item.done = box.checked;
+        item.doneAt = box.checked ? (item.doneAt || nowIso()) : '';
+        const row = box.closest('.proj-check-edit-item');
+        if (row) row.classList.toggle('is-done', item.done);
+        updateChecklistMeta();
+      });
+    }
+    if (checkInput) {
+      checkInput.addEventListener('input', () => { if (checkInput.value.trim()) setCheckError(''); });
+      checkInput.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter') { event.preventDefault(); addDraftStep(); }
+      });
+    }
+    const addStepBtn = modal.querySelector('[data-checklist-add]');
+    if (addStepBtn) addStepBtn.addEventListener('click', addDraftStep);
+    renderChecklistDraft();
+
     modal.querySelectorAll('[data-modal-close]').forEach((btn) => btn.addEventListener('click', () => Nexus.modal.close()));
     const setError = (name, message) => {
       const err = form.querySelector(`[data-error-for="${name}"]`);
@@ -366,7 +489,7 @@
 
     form.addEventListener('submit', (event) => {
       event.preventDefault();
-      setError('name', ''); setError('dueDate', '');
+      setError('name', ''); setError('dueDate', ''); setCheckError('');
       const status = (form.querySelector('input[name="status"]:checked') || {}).value;
       const priority = (form.querySelector('input[name="priority"]:checked') || {}).value;
       const name = form.elements.name.value.trim();
@@ -383,9 +506,49 @@
         const check = new Date(dueDate + 'T00:00:00');
         if (Number.isNaN(check.getTime())) { setError('dueDate', 'La fecha límite no es válida.'); firstInvalid = firstInvalid || form.elements.dueDate; }
       }
+      const cleanedChecklist = [];
+      let checklistError = '';
+      for (const item of checklistDraft) {
+        const stepText = String(item.text || '').replace(/\s+/g, ' ').trim();
+        if (!stepText) {
+          const emptyInput = checkListEl ? Array.from(checkListEl.querySelectorAll('[data-check-text]')).find((el) => el.dataset.checkText === item.id) : null;
+          firstInvalid = firstInvalid || emptyInput || checkInput;
+          checklistError = 'Los pasos de la checklist no pueden estar vacíos. Completa el texto o elimínalos.';
+          break;
+        }
+        cleanedChecklist.push({
+          id: item.id || uid(),
+          text: stepText.slice(0, CHECKLIST_MAX_TEXT),
+          done: item.done === true,
+          createdAt: item.createdAt || nowIso(),
+          doneAt: item.done ? (item.doneAt || nowIso()) : '',
+        });
+      }
+      if (!checklistError && cleanedChecklist.length > CHECKLIST_MAX_ITEMS) {
+        checklistError = `La checklist admite como máximo ${CHECKLIST_MAX_ITEMS} pasos.`;
+        firstInvalid = firstInvalid || checkInput;
+      }
+      if (checklistError) setCheckError(checklistError);
       if (firstInvalid) { firstInvalid.focus(); return; }
       if (status === 'pendiente') progress = 0; else if (status === 'completado') progress = 100; else progress = clamp(Math.round(progress), 0, 100);
-      saveProject(project || null, { name, description, status, priority, progress, dueDate });
+      saveProject(project || null, { name, description, status, priority, progress, dueDate, checklist: cleanedChecklist });
+    });
+  }
+
+  function logChecklistDiff(previous, next, log) {
+    const prevById = new Map((previous || []).map((item) => [item.id, item]));
+    const nextById = new Map((next || []).map((item) => [item.id, item]));
+    (next || []).forEach((item) => {
+      const old = prevById.get(item.id);
+      if (!old) {
+        log('checklist', `Paso añadido: «${truncate(item.text, 80)}»`);
+        return;
+      }
+      if (old.done !== item.done) log('checklist', item.done ? `Paso completado: «${truncate(item.text, 80)}»` : `Paso reabierto: «${truncate(item.text, 80)}»`);
+      if (old.text !== item.text) log('checklist', `Paso actualizado: «${truncate(item.text, 80)}»`);
+    });
+    (previous || []).forEach((item) => {
+      if (!nextById.has(item.id)) log('checklist', `Paso eliminado: «${truncate(item.text, 80)}»`);
     });
   }
 
@@ -393,12 +556,15 @@
     const isNew = !original;
     const now = nowIso();
     const savedId = isNew ? uid() : original.id;
+    const checklist = Array.isArray(data.checklist) ? data.checklist : [];
     const ok = Nexus.store.commit((draft) => {
       if (isNew) {
+        const history = [{ id: uid(), type: 'created', label: 'Proyecto creado', at: now }];
+        if (checklist.length) history.push({ id: uid(), type: 'checklist', label: `Checklist inicial con ${checklist.length} ${checklist.length === 1 ? 'paso' : 'pasos'}`, at: now });
         const project = {
           id: savedId, name: data.name, description: data.description, status: data.status, priority: data.priority,
           progress: data.progress, dueDate: data.dueDate || '', createdAt: now, updatedAt: now, isSample: false,
-          notes: [], history: [{ id: uid(), type: 'created', label: 'Proyecto creado', at: now }],
+          checklist, notes: [], history,
         };
         draft.projects.unshift(project);
         Nexus.store.pushActivity(draft, 'project', `Creaste el proyecto «${data.name}»`, 'proyectos');
@@ -406,6 +572,7 @@
         const project = draft.projects.find((entry) => entry.id === original.id);
         if (!project) throw new Error('El proyecto ya no existe. Puede que se haya eliminado.');
         if (!Array.isArray(project.history) || !project.history.length) project.history = [{ id: uid(), type: 'created', label: 'Proyecto creado', at: project.createdAt || now }];
+        const previousChecklist = Array.isArray(project.checklist) ? project.checklist : [];
         let logged = 0;
         const log = (type, label) => { Nexus.store.pushHistory(project, type, label); logged += 1; };
         if (project.status !== data.status) log('status', `Estado cambiado a ${PROJECT_STATUS[data.status].label}`);
@@ -415,6 +582,7 @@
         if ((project.dueDate || '') !== (data.dueDate || '')) {
           log('due', data.dueDate ? `Fecha límite fijada: ${formatShortDate(data.dueDate + 'T00:00:00')}` : 'Fecha límite eliminada');
         }
+        logChecklistDiff(previousChecklist, checklist, log);
         if (logged === 0) log('edited', 'Proyecto editado');
         project.name = data.name;
         project.description = data.description;
@@ -422,6 +590,7 @@
         project.priority = data.priority;
         project.progress = data.progress;
         project.dueDate = data.dueDate || '';
+        project.checklist = checklist;
         Nexus.store.pushActivity(draft, 'project', `Actualizaste el proyecto «${data.name}»`, 'proyectos');
       }
       return true;
@@ -436,11 +605,26 @@
   }
 
   /* ---------- Cambios rápidos ---------- */
-  function reopenIfDetail(id, refreshDetail) {
-    if (refreshDetail && Nexus.modal.isOpen()) {
-      const stillThere = getProject(id);
-      if (stillThere) openDetail(id);
-    }
+  function reopenIfDetail(id, refreshDetail, focusTarget = null) {
+    if (!refreshDetail || !Nexus.modal.isOpen()) return;
+    if (!getProject(id)) return;
+    const previousBackdrop = document.querySelector('#modalRoot .modal-backdrop');
+    const scrollTop = previousBackdrop ? previousBackdrop.scrollTop : 0;
+    openDetail(id);
+    const nextBackdrop = document.querySelector('#modalRoot .modal-backdrop');
+    if (nextBackdrop) nextBackdrop.scrollTop = scrollTop;
+    const modalRoot = document.querySelector('#modalRoot');
+    if (!modalRoot) return;
+    if (!focusTarget) return;
+    // Se enfoca después del rAF de Nexus.modal.open, que enfoca el primer campo del modal.
+    requestAnimationFrame(() => {
+      const currentRoot = document.querySelector('#modalRoot');
+      if (!currentRoot) return;
+      const target = typeof focusTarget === 'function'
+        ? focusTarget(currentRoot)
+        : currentRoot.querySelector(focusTarget.startsWith('#') || focusTarget.startsWith('[') ? focusTarget : '#' + focusTarget);
+      if (target && typeof target.focus === 'function') target.focus({ preventScroll: true });
+    });
   }
 
   function changeStatus(id, status, { refreshDetail = false } = {}) {
@@ -518,13 +702,97 @@
     }
   }
 
+  function addChecklistStep(id, rawText) {
+    const clean = String(rawText || '').replace(/\s+/g, ' ').trim().slice(0, CHECKLIST_MAX_TEXT);
+    if (!clean) return { ok: false, error: 'Escribe el texto del paso antes de añadirlo.' };
+    const project = getProject(id);
+    if (!project) return { ok: false, error: 'El proyecto ya no existe. Puede que se haya eliminado.' };
+    if ((project.checklist || []).length >= CHECKLIST_MAX_ITEMS) return { ok: false, error: `La checklist admite como máximo ${CHECKLIST_MAX_ITEMS} pasos.` };
+    const ok = Nexus.store.commit((draft) => {
+      const entry = draft.projects.find((item) => item.id === id);
+      if (!entry) throw new Error('El proyecto ya no existe.');
+      entry.checklist = Array.isArray(entry.checklist) ? entry.checklist : [];
+      entry.checklist.push({ id: uid(), text: clean, done: false, createdAt: nowIso(), doneAt: '' });
+      Nexus.store.pushHistory(entry, 'checklist', `Paso añadido: «${truncate(clean, 80)}»`);
+      return true;
+    }, { source: 'proyecto', errorMessage: 'No se pudo añadir el paso a la checklist.' });
+    return ok ? { ok: true } : { ok: false, error: '' };
+  }
+
+  function toggleChecklistStep(id, stepId, done, { refreshDetail = false } = {}) {
+    const project = getProject(id);
+    if (!project) return;
+    const step = (project.checklist || []).find((item) => item.id === stepId);
+    if (!step || step.done === done) return;
+    const ok = Nexus.store.commit((draft) => {
+      const entry = draft.projects.find((item) => item.id === id);
+      if (!entry) throw new Error('El proyecto ya no existe.');
+      const target = (entry.checklist || []).find((item) => item.id === stepId);
+      if (!target || target.done === done) return false;
+      target.done = done;
+      target.doneAt = done ? nowIso() : '';
+      Nexus.store.pushHistory(entry, 'checklist', `${done ? 'Paso completado' : 'Paso reabierto'}: «${truncate(target.text, 80)}»`);
+      Nexus.store.pushActivity(draft, 'project', `${done ? 'Completaste' : 'Reabriste'} el paso «${truncate(target.text, 55)}» de «${truncate(entry.name, 45)}»`, 'proyectos');
+      return true;
+    }, { source: 'proyecto', errorMessage: 'No se pudo actualizar el paso de la checklist.' });
+    const focusToggle = (modalRoot) => Array.from(modalRoot.querySelectorAll('[data-check-toggle]')).find((node) => node.dataset.checkToggle === stepId) || null;
+    if (!ok) { reopenIfDetail(id, refreshDetail, focusToggle); return; }
+    const stats = checklistStats(getProject(id));
+    if (done && stats.total && stats.done === stats.total) {
+      Nexus.toast('¡Checklist completada!', `Has completado los ${stats.total} ${stats.total === 1 ? 'paso' : 'pasos'} de «${truncate(project.name, 45)}».`, 'success', 3200);
+    } else {
+      Nexus.toast(done ? 'Paso completado' : 'Paso reabierto', `«${truncate(step.text, 55)}» · ${stats.done}/${stats.total} pasos.`, 'success', 2200);
+    }
+    reopenIfDetail(id, refreshDetail, focusToggle);
+  }
+
+  function deleteChecklistStep(id, stepId, { refreshDetail = false } = {}) {
+    const project = getProject(id);
+    if (!project) return;
+    const step = (project.checklist || []).find((item) => item.id === stepId);
+    if (!step) return;
+    const ok = Nexus.store.commit((draft) => {
+      const entry = draft.projects.find((item) => item.id === id);
+      if (!entry) throw new Error('El proyecto ya no existe.');
+      const index = (entry.checklist || []).findIndex((item) => item.id === stepId);
+      if (index < 0) return false;
+      entry.checklist.splice(index, 1);
+      Nexus.store.pushHistory(entry, 'checklist', `Paso eliminado: «${truncate(step.text, 80)}»`);
+      return true;
+    }, { source: 'proyecto', errorMessage: 'No se pudo eliminar el paso de la checklist.' });
+    if (!ok) return;
+    Nexus.toast('Paso eliminado', `«${truncate(step.text, 55)}» se quitó de la checklist.`, 'info', 2000);
+    reopenIfDetail(id, refreshDetail, '#projCheckInput');
+  }
+
+  function syncProgressFromChecklist(id, { refreshDetail = false } = {}) {
+    const project = getProject(id);
+    if (!project) return;
+    if (project.status === 'pendiente' || project.status === 'completado') return;
+    const stats = checklistStats(project);
+    if (!stats.total || project.progress === stats.pct) return;
+    const ok = Nexus.store.commit((draft) => {
+      const entry = draft.projects.find((item) => item.id === id);
+      if (!entry) throw new Error('El proyecto ya no existe.');
+      if (entry.status === 'pendiente' || entry.status === 'completado') return false;
+      entry.progress = stats.pct;
+      Nexus.store.pushHistory(entry, 'progress', `Progreso actualizado al ${stats.pct} % (según la checklist)`);
+      Nexus.store.pushActivity(draft, 'project', `Actualizaste el progreso de «${truncate(entry.name, 55)}» al ${stats.pct} %`, 'proyectos');
+      return true;
+    }, { source: 'proyecto', errorMessage: 'No se pudo aplicar el progreso de la checklist.' });
+    if (!ok) return;
+    Nexus.toast('Progreso sincronizado', `«${truncate(project.name, 45)}» va al ${stats.pct} % según la checklist.`, 'success', 2400);
+    reopenIfDetail(id, refreshDetail, '[data-checklist-sync]');
+  }
+
   async function deleteProject(id) {
     const project = getProject(id);
     if (!project) return;
+    const check = checklistStats(project);
     const confirmed = await Nexus.modal.confirm({
       title: `¿Eliminar el proyecto «${truncate(project.name, 55)}»?`,
-      message: 'Se eliminará el proyecto junto con sus notas e historial.',
-      html: `<div class="confirm-summary"><div class="confirm-summary-item"><span>Notas</span><strong>${(project.notes || []).length}</strong></div><div class="confirm-summary-item"><span>Eventos de historial</span><strong>${(project.history || []).length}</strong></div></div>`,
+      message: 'Se eliminará el proyecto junto con su checklist, notas e historial.',
+      html: `<div class="confirm-summary"><div class="confirm-summary-item"><span>Pasos de checklist</span><strong>${check.total ? `${check.done}/${check.total}` : '0'}</strong></div><div class="confirm-summary-item"><span>Notas</span><strong>${(project.notes || []).length}</strong></div><div class="confirm-summary-item"><span>Eventos de historial</span><strong>${(project.history || []).length}</strong></div></div>`,
       note: 'Esta acción no se puede deshacer.',
       confirmLabel: 'Eliminar proyecto',
       icon: 'trash-2',
@@ -538,7 +806,7 @@
       Nexus.store.pushActivity(draft, 'project', `Eliminaste el proyecto «${project.name}»`, 'proyectos');
       return true;
     }, { source: 'proyecto', errorMessage: 'No se pudo eliminar el proyecto.' });
-    if (ok) Nexus.toast('Proyecto eliminado', `«${project.name}» se eliminó junto con sus notas e historial.`, 'success');
+    if (ok) Nexus.toast('Proyecto eliminado', `«${project.name}» se eliminó junto con su checklist, notas e historial.`, 'success');
   }
 
   /* ---------- Detalle: notas e historial ---------- */
@@ -551,6 +819,23 @@
     const notes = (project.notes || []).slice().sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
     const history = (project.history || []).slice().reverse();
     const progressLocked = project.status === 'pendiente' || project.status === 'completado';
+    const check = checklistStats(project);
+    const checkSynced = check.pct === project.progress;
+    const syncTitle = progressLocked
+      ? 'Cambia el estado del proyecto a En progreso o Pausado para aplicar el avance.'
+      : checkSynced
+        ? 'El progreso del proyecto ya coincide con la checklist.'
+        : 'Usar el porcentaje de la checklist como progreso del proyecto.';
+
+    const checklistHtml = check.items.length ? check.items.map((item) => `
+      <li class="proj-check-item${item.done ? ' is-done' : ''}">
+        <label class="proj-check-toggle" title="${item.done ? 'Marcar como pendiente' : 'Marcar como completado'}">
+          <input type="checkbox" data-check-toggle="${escapeHtml(item.id)}" ${item.done ? 'checked' : ''} aria-label="${item.done ? 'Marcar como pendiente' : 'Marcar como completado'}: ${escapeHtml(item.text)}">
+          <span class="proj-check-box" aria-hidden="true"><i data-lucide="check"></i></span>
+        </label>
+        <span class="proj-check-text">${escapeHtml(item.text)}</span>
+        <button class="icon-btn icon-btn-sm is-danger proj-check-delete" type="button" data-check-delete="${escapeHtml(item.id)}" aria-label="Eliminar paso: ${escapeHtml(item.text)}" title="Eliminar paso"><i data-lucide="trash-2"></i></button>
+      </li>`).join('') : '<li class="proj-empty-mini"><i data-lucide="list-checks"></i><span>Sin pasos todavía. Añade el primero para dividir el proyecto en tareas concretas.</span></li>';
 
     const notesHtml = notes.length ? notes.map((note) => `
       <li class="proj-note">
@@ -610,6 +895,21 @@
               </div>
             </section>
 
+            <section class="proj-detail-section proj-checklist-section">
+              <div class="proj-checklist-head">
+                <h3 class="proj-section-title"><i data-lucide="list-checks"></i>Checklist <span class="proj-section-count" id="projChecklistCounter">${check.done}/${check.total}</span></h3>
+                ${check.total ? `<button class="btn btn-ghost btn-sm proj-check-sync" type="button" data-checklist-sync ${(progressLocked || checkSynced) ? 'disabled' : ''} title="${syncTitle}"><i data-lucide="refresh-cw"></i>Aplicar ${check.pct} % al progreso</button>` : ''}
+              </div>
+              ${check.total ? `<div class="proj-check-progress" aria-hidden="true"><div class="proj-bar"><span style="width:${check.pct}%"></span></div><span class="proj-check-pct">${check.pct}%</span></div>` : ''}
+              <ul class="proj-checklist" id="projChecklist">${checklistHtml}</ul>
+              <form class="proj-check-form" id="projCheckForm" novalidate>
+                <label class="sr-only" for="projCheckInput">Nuevo paso de la checklist</label>
+                <input class="input input-sm" id="projCheckInput" name="step" type="text" maxlength="${CHECKLIST_MAX_TEXT}" placeholder="Añadir un paso…" autocomplete="off">
+                <button class="btn btn-primary btn-sm" type="submit"><i data-lucide="plus"></i>Añadir paso</button>
+              </form>
+              <p class="field-error" id="projCheckError"><i data-lucide="circle-alert"></i><span></span></p>
+            </section>
+
             <section class="proj-detail-section">
               <h3 class="proj-section-title"><i data-lucide="notebook-pen"></i>Notas del proyecto <span class="proj-section-count">${notes.length}</span></h3>
               <form class="proj-note-form" id="projNoteForm" novalidate>
@@ -652,6 +952,49 @@
       rangeValue.textContent = range.value + '%';
     });
     range.addEventListener('change', () => updateProgress(id, Number(range.value), { refreshDetail: true }));
+
+    const checkList = $('#projChecklist', modal);
+    if (checkList) {
+      checkList.addEventListener('change', (event) => {
+        const box = event.target.closest('[data-check-toggle]');
+        if (!box) return;
+        toggleChecklistStep(id, box.dataset.checkToggle, box.checked, { refreshDetail: true });
+      });
+      checkList.addEventListener('click', (event) => {
+        const removeBtn = event.target.closest('[data-check-delete]');
+        if (!removeBtn) return;
+        deleteChecklistStep(id, removeBtn.dataset.checkDelete, { refreshDetail: true });
+      });
+    }
+    const checkForm = $('#projCheckForm', modal);
+    const checkInput = $('#projCheckInput', modal);
+    const checkErrorEl = $('#projCheckError', modal);
+    if (checkInput && checkErrorEl) checkInput.addEventListener('input', () => checkErrorEl.classList.remove('is-visible'));
+    if (checkForm && checkInput && checkErrorEl) {
+      checkForm.addEventListener('submit', (event) => {
+        event.preventDefault();
+        const raw = checkInput.value.replace(/\s+/g, ' ').trim();
+        if (!raw) {
+          checkErrorEl.querySelector('span').textContent = 'Escribe el texto del paso antes de añadirlo.';
+          checkErrorEl.classList.add('is-visible');
+          checkInput.focus();
+          return;
+        }
+        const result = addChecklistStep(id, raw);
+        if (!result.ok) {
+          if (result.error) {
+            checkErrorEl.querySelector('span').textContent = result.error;
+            checkErrorEl.classList.add('is-visible');
+            checkInput.focus();
+          }
+          return;
+        }
+        Nexus.toast('Paso añadido', `«${truncate(raw, 55)}» se añadió a la checklist.`, 'success', 2200);
+        reopenIfDetail(id, true, '#projCheckInput');
+      });
+    }
+    const syncButton = modal.querySelector('[data-checklist-sync]');
+    if (syncButton) syncButton.addEventListener('click', () => syncProgressFromChecklist(id, { refreshDetail: true }));
 
     const noteForm = $('#projNoteForm', modal);
     const noteInput = $('#projNoteInput', modal);

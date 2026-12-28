@@ -16,7 +16,7 @@ Aplicación de escritorio **local y offline** que reúne en un único lugar tu D
 - Reloj y fecha en vivo; se actualizan solos.
 - Resumen de elementos guardados, proyectos activos, favoritos y uso de herramientas.
 - Accesos rápidos personalizables (entre 1 y 6).
-- Actividad reciente (se puede limpiar) y proyectos destacados.
+- Actividad reciente (se puede limpiar) y proyectos destacados con su avance de checklist.
 - Herramientas favoritas con acceso directo.
 
 ### Toolbox (14 herramientas locales, carga bajo demanda)
@@ -44,8 +44,10 @@ Cada herramienta se carga de forma perezosa al abrirla por primera vez y se pued
 - Filtros por tipo, categoría y etiqueta; ordenación por fecha; filtro «Solo favoritos».
 
 ### Proyectos
-- Nombre, descripción, estado (**Pendiente, En progreso, Completado, Pausado**), prioridad (**Baja, Media, Alta**), progreso (0–100 %), fecha límite opcional, notas e historial de cambios.
-- Crear, editar, eliminar, cambiar estado rápidamente y añadir notas.
+- Nombre, descripción, estado (**Pendiente, En progreso, Completado, Pausado**), prioridad (**Baja, Media, Alta**), progreso (0–100 %), fecha límite opcional, checklist de pasos, notas e historial de cambios.
+- **Checklist de pasos por proyecto** (hasta 60 pasos de 200 caracteres): se define en el editor del proyecto y se gestiona desde el detalle (añadir, marcar/reabrir y eliminar pasos), con su propio progreso (`hechos/total` y porcentaje).
+- El progreso manual del proyecto es independiente de la checklist; el botón **«Aplicar X % al progreso»** sincroniza el progreso del proyecto con el avance de la checklist cuando tú lo decides (no se modifica solo).
+- Crear, editar, eliminar, cambiar estado rápidamente y añadir notas. La checklist se incluye en las tarjetas (`X/Y pasos`), la búsqueda, la paleta global (**Ctrl+K**), las confirmaciones de borrado, las copias de seguridad y el historial de cambios (paso añadido, completado, reabierto o eliminado).
 - Búsqueda, filtros por estado/prioridad, ordenación y panel de resumen global.
 
 ### Configuración
@@ -95,7 +97,7 @@ Cada herramienta se carga de forma perezosa al abrirla por primera vez y se pued
 - Los datos de NEXUS 1.x (`nexus.os.v1`) se **migran automáticamente** en el primer arranque.
 - Si los datos están dañados, se guarda una copia en `nexus.os.v2.corrupt` (o `nexus.os.v1.corrupt`) y se avisa en español antes de regenerar el estado.
 - Si LocalStorage no está disponible, la aplicación funciona en memoria con un aviso visible de que los cambios solo durarán la sesión.
-- Las copias de seguridad importadas se validan y normalizan; los registros importados dejan de marcarse como ejemplos.
+- Las copias de seguridad importadas se validan y normalizan (incluida la checklist de cada proyecto: máximo 60 pasos de 200 caracteres, texto saneado y estados normalizados); los registros importados dejan de marcarse como ejemplos. Los proyectos de NEXUS 1.x migrados o importados sin checklist reciben una lista vacía.
 - En escritorio, las copias se guardan y abren con diálogo nativo (límite de importación de 25 MiB). En navegador se descargan como archivo y se leen con el selector local (límite de 12 MB).
 
 ### Ayudantes nativos (Rust)
@@ -139,7 +141,7 @@ Los artefactos quedan en `src-tauri/target/`:
 
 ## Verificación realizada
 
-Fecha de la verificación: **27/12/2026**. Pruebas E2E automatizadas con Chrome headless (Puppeteer) para la versión web y mediante CDP contra la **app de escritorio Tauri real (WebView2)** para el binario empaquetado.
+Fecha de la verificación: **28/12/2026**. Pruebas E2E automatizadas con Chrome headless (Puppeteer) para la versión web y mediante CDP contra la **app de escritorio Tauri real (WebView2)** para el binario empaquetado.
 
 | Suite | Comprobaciones | Resultado |
 | --- | --- | --- |
@@ -148,21 +150,22 @@ Fecha de la verificación: **27/12/2026**. Pruebas E2E automatizadas con Chrome 
 | Configuración, exportación/importación, vista previa, confirmaciones, reinicio | 95 | Correctas |
 | Toolbox y las 14 herramientas (incluido el catálogo Linux de 54 comandos) | 225 | Correctas |
 | Shell, búsqueda global, atajos, drawer móvil, responsive (1440→360 px), `file://` y offline | 100 | Correctas |
-| App de escritorio Tauri: carga embebida sin servidor, IPC real, navegación, persistencia y consola limpia | 16 | Correctas (en binario debug y en release) |
-| **Total** | **643** | **643 correctas, 0 fallidas** |
+| Checklist de pasos en Proyectos: crear, editar, marcar/reabrir, eliminar, sincronizar progreso, búsqueda, historial, importación/exportación, saneado y responsive (390/360 px) | 96 | Correctas |
+| App de escritorio Tauri: carga embebida sin servidor, IPC real, navegación, checklist, persistencia y consola limpia | 17 | Correctas (en binario debug y en release) |
+| **Total** | **740** | **740 correctas, 0 fallidas** |
 
 Notas de la verificación:
 - En la suite de Configuración se simularon deliberadamente 3 fallos del puente nativo (lectura, apertura de enlace y exportación) para comprobar los mensajes de error en español; no son errores reales de la aplicación.
-- Se revisaron capturas de pantalla de las cinco secciones en escritorio, tableta y móvil, y de varias herramientas.
+- Se revisaron capturas de pantalla de las cinco secciones en escritorio, tableta y móvil, de varias herramientas y de la checklist de Proyectos (tarjetas, editor y detalle en escritorio y móvil).
 - En la versión web y en la app de escritorio no se registraron errores ni avisos de consola ni peticiones externas.
 - La app de escritorio se ejecutó con el servidor de desarrollo detenido para confirmar que los recursos están embebidos y funcionan sin conexión.
 
 ### Estado de la compilación de Tauri en este equipo
 - Toolchain usada: Rust 1.101.0 `x86_64-pc-windows-gnu` + WinLibs MinGW-w64 (UCRT) + Tauri CLI 2.13.1 + Node v26.15.1.
 - `npx tauri build --debug --no-bundle`: correcta.
-- `npx tauri build --debug`: correcta; generó `src-tauri/target/debug/nexus.exe` (204,22 MiB), `bundle/nsis/NEXUS_2.0.0_x64-setup.exe` (26,64 MiB) y `bundle/msi/NEXUS_2.0.0_x64_en-US.msi` (42,93 MiB).
-- `npx tauri build` (release, perfil optimizado con LTO): correcta en 6 min 38 s; generó `src-tauri/target/release/nexus.exe` (3,56 MiB), `bundle/nsis/NEXUS_2.0.0_x64-setup.exe` (1,57 MiB) y `bundle/msi/NEXUS_2.0.0_x64_en-US.msi` (2,10 MiB).
-- El binario release se ejecutó con el servidor de desarrollo detenido y superó la misma suite E2E de escritorio (16/16) mediante WebView2 y CDP.
+- `npx tauri build --debug`: correcta (58,61 s en la última compilación); generó `src-tauri/target/debug/nexus.exe` (204,23 MiB), `bundle/nsis/NEXUS_2.0.0_x64-setup.exe` (26,65 MiB) y `bundle/msi/NEXUS_2.0.0_x64_en-US.msi` (42,94 MiB).
+- `npx tauri build` (release, perfil optimizado con LTO): correcta (compilación limpia inicial en 6 min 38 s; recompilación incremental tras la checklist en 1 min 51 s); generó `src-tauri/target/release/nexus.exe` (3,56 MiB), `bundle/nsis/NEXUS_2.0.0_x64-setup.exe` (1,58 MiB) y `bundle/msi/NEXUS_2.0.0_x64_en-US.msi` (2,11 MiB).
+- Los binarios debug y release se ejecutaron con el servidor de desarrollo detenido y superaron la misma suite E2E de escritorio (17/17 cada uno) mediante WebView2 y CDP.
 - Durante el enlazado con GNU `ld` aparece un aviso no bloqueante (tanto en debug como en release): `.rsrc merge failure: multiple non-default manifests`. Los binarios y los cuatro instaladores se generaron y las aplicaciones debug y release se ejecutaron y verificaron correctamente.
 - El empaquetado descargó automáticamente NSIS 3.13, `nsis_tauri_utils` 0.6.1 y WiX 3.14 desde los repositorios oficiales de Tauri.
 - El instalador NSIS está configurado en español; el MSI conserva la configuración regional predeterminada `en-US` de WiX.

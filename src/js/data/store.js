@@ -139,6 +139,23 @@
     else if (status === 'pendiente') progress = 0;
     else if (progress === null) progress = PROJECT_STATUS[status].defaultProgress ?? 0;
     const dueDate = /^\d{4}-\d{2}-\d{2}$/.test(String(entry.dueDate || '')) && !Number.isNaN(new Date(entry.dueDate + 'T00:00:00').getTime()) ? entry.dueDate : '';
+    const seenChecklistIds = new Set();
+    const checklist = Array.isArray(entry.checklist) ? entry.checklist.map((item) => {
+      if (!item || typeof item !== 'object' || Array.isArray(item)) return null;
+      const stepText = singleLine(item.text, 200);
+      if (!stepText) return null;
+      let id = typeof item.id === 'string' && item.id.trim() ? item.id.trim().slice(0, 80) : uid();
+      while (seenChecklistIds.has(id)) id = uid();
+      seenChecklistIds.add(id);
+      const done = item.done === true;
+      return {
+        id,
+        text: stepText,
+        done,
+        createdAt: toIso(item.createdAt, nowIso()),
+        doneAt: done ? toIso(item.doneAt || item.completedAt, nowIso()) : '',
+      };
+    }).filter(Boolean).slice(0, 60) : [];
     const notes = Array.isArray(entry.notes) ? entry.notes.map((note) => {
       if (!note || typeof note !== 'object') return null;
       const noteText = text(note.text, 1200);
@@ -158,6 +175,7 @@
       createdAt,
       updatedAt: toIso(entry.updatedAt || entry.createdAt, nowIso()),
       isSample: entry.isSample === true,
+      checklist,
       notes,
       history,
     };
@@ -244,6 +262,7 @@
         id: legacyId(p.id), name: p.name || p.title, description: p.description || p.content || '',
         status: mapStatus(p.status), priority: p.priority || 'media', progress: p.progress,
         createdAt, updatedAt: p.updatedAt || createdAt, dueDate: p.dueDate || '', notes: p.notes || [],
+        checklist: p.checklist || [],
         isSample: p.isSample === true,
         history: hasHistory ? p.history : [{ id: uid(), type: 'created', label: 'Proyecto creado', at: createdAt }],
       });
@@ -466,12 +485,19 @@
     };
     const hist = (type, label, at) => ({ id: uid(), type, label, at });
     const note = (textValue, at) => ({ id: uid(), text: textValue, createdAt: at });
+    const step = (textValue, done, createdAt, doneAt = createdAt) => ({ id: uid(), text: textValue, done: Boolean(done), createdAt, doneAt: done ? doneAt : '' });
 
     const projects = [
       {
         id: uid(), name: 'Rediseño de mi portafolio personal', status: 'en-progreso', priority: 'alta', progress: 65, dueDate: dueIn(12),
         description: 'Nueva identidad visual, estudios de caso más breves y una carga inicial mucho más rápida.',
         createdAt: daysAgo(6, 10), updatedAt: daysAgo(0, 9), isSample: true,
+        checklist: [
+          step('Definir la paleta y la tipografía', true, daysAgo(6, 11), daysAgo(4, 12)),
+          step('Rediseñar la página de inicio', true, daysAgo(5, 10), daysAgo(2, 17)),
+          step('Reescribir dos estudios de caso', false, daysAgo(3, 10)),
+          step('Optimizar la carga de imágenes', false, daysAgo(2, 10)),
+        ],
         notes: [
           note('Definir la paleta y la tipografía antes de tocar los componentes.', daysAgo(3, 17)),
           note('La página de proyectos debe cargar en menos de un segundo.', hoursAgo(5)),
@@ -482,6 +508,11 @@
         id: uid(), name: 'Automatizar copias de seguridad', status: 'pendiente', priority: 'media', progress: 0, dueDate: dueIn(20),
         description: 'Script semanal que archive la carpeta de proyectos y verifique que la copia se puede restaurar.',
         createdAt: daysAgo(2, 12), updatedAt: daysAgo(2, 12), isSample: true,
+        checklist: [
+          step('Elegir la carpeta de destino', false, daysAgo(2, 12)),
+          step('Escribir el script de copia semanal', false, daysAgo(2, 12)),
+          step('Probar la restauración de una copia', false, daysAgo(2, 12)),
+        ],
         notes: [note('Probar primero con una carpeta de prueba y registrar el resultado.', daysAgo(2, 12))],
         history: [hist('created', 'Proyecto creado', daysAgo(2, 12))],
       },
@@ -489,6 +520,12 @@
         id: uid(), name: 'Curso de Rust: fundamentos', status: 'en-progreso', priority: 'media', progress: 40, dueDate: dueIn(30),
         description: 'Completar el libro oficial, el capítulo de ownership y dos ejercicios prácticos por semana.',
         createdAt: daysAgo(8, 18), updatedAt: daysAgo(1, 20), isSample: true,
+        checklist: [
+          step('Leer los capítulos 1–6 del libro oficial', true, daysAgo(8, 19), daysAgo(5, 20)),
+          step('Completar los ejercicios de ownership', true, daysAgo(6, 18), daysAgo(2, 19)),
+          step('Repasar lifetimes y borrowing', false, daysAgo(4, 18)),
+          step('Hacer el proyecto del capítulo 12', false, daysAgo(2, 18)),
+        ],
         notes: [note('Repasar lifetimes antes de empezar el proyecto del capítulo 12.', daysAgo(1, 20))],
         history: [hist('created', 'Proyecto creado', daysAgo(8, 18)), hist('status', 'Estado cambiado a En progreso', daysAgo(7, 9)), hist('progress', 'Progreso actualizado al 40 %', daysAgo(1, 20))],
       },
@@ -496,6 +533,11 @@
         id: uid(), name: 'Migrar el blog a Markdown', status: 'pausado', priority: 'baja', progress: 30, dueDate: dueIn(45),
         description: 'Exportar las entradas antiguas, limpiar enlaces rotos y unificar el formato de las imágenes.',
         createdAt: daysAgo(12, 11), updatedAt: daysAgo(4, 13), isSample: true,
+        checklist: [
+          step('Exportar las entradas antiguas', true, daysAgo(12, 12), daysAgo(8, 13)),
+          step('Limpiar enlaces rotos', false, daysAgo(10, 12)),
+          step('Unificar el formato de las imágenes', false, daysAgo(9, 12)),
+        ],
         notes: [],
         history: [hist('created', 'Proyecto creado', daysAgo(12, 11)), hist('status', 'Estado cambiado a Pausado', daysAgo(4, 13))],
       },
@@ -503,6 +545,12 @@
         id: uid(), name: 'Configurar el entorno de desarrollo', status: 'completado', priority: 'alta', progress: 100, dueDate: dueIn(-2),
         description: 'Editor, terminal, Git y extensiones listos para empezar a trabajar sin fricción.',
         createdAt: daysAgo(14, 9), updatedAt: daysAgo(2, 15), isSample: true,
+        checklist: [
+          step('Instalar el editor y las extensiones', true, daysAgo(14, 10), daysAgo(13, 12)),
+          step('Configurar Git y las claves SSH', true, daysAgo(13, 10), daysAgo(12, 12)),
+          step('Preparar la terminal', true, daysAgo(12, 10), daysAgo(11, 12)),
+          step('Documentar la configuración inicial', true, daysAgo(4, 10), daysAgo(2, 15)),
+        ],
         notes: [note('Todo documentado en la nota de configuración inicial.', daysAgo(2, 15))],
         history: [hist('created', 'Proyecto creado', daysAgo(14, 9)), hist('status', 'Estado cambiado a En progreso', daysAgo(10, 9)), hist('status', 'Estado cambiado a Completado', daysAgo(2, 15))],
       },

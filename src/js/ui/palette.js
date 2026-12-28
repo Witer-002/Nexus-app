@@ -63,7 +63,7 @@
         group: 'project', title: project.name, sub: `${status.label} · Prioridad ${PRIORITIES[project.priority].label.toLowerCase()} · ${project.progress}%`,
         icon: 'folder-kanban', rgb: status.rgb, tag: 'Proyecto',
         run: () => Nexus.app.focusRecord('proyectos', project.id),
-        keywords: [project.description, status.label, PRIORITIES[project.priority].label, 'proyecto'].join(' '),
+        keywords: [project.description, status.label, PRIORITIES[project.priority].label, (project.checklist || []).map((item) => item.text).join(' '), 'proyecto'].join(' '),
       };
     });
   }

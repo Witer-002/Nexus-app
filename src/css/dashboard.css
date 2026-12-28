@@ -92,11 +92,14 @@
 .featured-desc { font-size: 0.77rem; color: var(--muted); line-height: 1.5; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
 .featured-meta { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; font-size: 0.7rem; color: var(--muted); }
 .featured-prio, .featured-due { display: inline-flex; align-items: center; gap: 5px; }
+.featured-meta-right { display: inline-flex; align-items: center; justify-content: flex-end; gap: 10px; flex-wrap: wrap; margin-left: auto; }
 .featured-due .lucide { width: 12px; height: 12px; color: var(--dim); }
 .featured-due.is-overdue { color: #FDA4AF; }
 .featured-due.is-overdue .lucide { color: #FDA4AF; }
 .featured-due.is-today { color: var(--warning); }
 .featured-due.is-soon { color: var(--text-soft); }
+.featured-check.is-done { color: var(--success); }
+.featured-check.is-done .lucide { color: var(--success); }
 .prio-dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
 .featured-progress { display: flex; align-items: center; gap: 9px; }
 .featured-bar { flex: 1; height: 5px; border-radius: 99px; background: rgba(255, 255, 255, 0.07); overflow: hidden; }
